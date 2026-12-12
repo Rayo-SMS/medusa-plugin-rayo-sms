@@ -59,6 +59,9 @@ Your own `providers` list replaces Medusa's default one, so keep the `feed` prov
 
 The store does not start when a required option is missing or malformed.
 
+While `simulate` is on, the plugin logs a warning that no SMS will be delivered. Look for it when the first SMS is sent,
+not when the store starts: Medusa creates the provider only then.
+
 ## Sending an SMS
 
 Create a notification on the `sms` channel, for example in a subscriber. The SMS is the notification's `content.text`:
