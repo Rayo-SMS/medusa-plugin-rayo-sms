@@ -3,8 +3,6 @@
 The official [Medusa](https://medusajs.com) plugin for sending SMS notifications through the Rayo SMS Gateway API. It
 adds a provider to Medusa's Notification Module, built on [`@rayo-sms/sdk`](https://www.npmjs.com/package/@rayo-sms/sdk).
 
-> **In development.** The plugin is not on npm yet, and its options may change before the first release.
-
 ## Requirements
 
 - Medusa 2.23.2 or later
@@ -13,7 +11,14 @@ adds a provider to Medusa's Notification Module, built on [`@rayo-sms/sdk`](http
 
 ## Setup
 
-Add the provider to the Notification Module in `medusa-config.ts`:
+Install the plugin in the folder of your Medusa application, the one with `medusa-config.ts`. Use the package manager of
+your project:
+
+```bash
+npm install @rayo-sms/medusa-plugin
+```
+
+Then add the provider to the Notification Module in `medusa-config.ts`:
 
 ```ts
 module.exports = defineConfig({
@@ -145,10 +150,14 @@ Medusa's `idempotency_key`: creating a notification again with the key of a fail
 | [rayosms.com](https://www.rayosms.com) | `https://api.rayosms.com` | <support@rayosms.com> | [Contact us](https://app.rayosms.com/contact_us) |
 | [rayosms.nl](https://www.rayosms.nl)   | `https://api.rayosms.nl`  | <support@rayosms.nl>  | [Contact us](https://app.rayosms.nl/contact_us)  |
 
+## Versions
+
+Until version 1.0, a new minor version, such as 0.2.0, may change the plugin's options or behaviour. Read
+[CHANGELOG.md](CHANGELOG.md) before you upgrade.
+
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up the project, run the checks and release. What changed in each
-version is in [CHANGELOG.md](CHANGELOG.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up the project, run the checks and release.
 
 ## Licence
 
