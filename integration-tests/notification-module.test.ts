@@ -20,7 +20,7 @@ moduleIntegrationTestRunner<INotificationModuleService>({
   moduleOptions: {
     providers: [
       {
-        resolve: resolve("medusa-plugin-rayo-sms/providers/rayo-sms"),
+        resolve: resolve("@rayo-sms/medusa-plugin/providers/rayo-sms"),
         id: "rayo-sms",
         options,
       },

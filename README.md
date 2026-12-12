@@ -30,7 +30,7 @@ module.exports = defineConfig({
             options: { channels: ["feed"] },
           },
           {
-            resolve: "medusa-plugin-rayo-sms/providers/rayo-sms",
+            resolve: "@rayo-sms/medusa-plugin/providers/rayo-sms",
             id: "rayo-sms",
             options: {
               channels: ["sms"],
