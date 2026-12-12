@@ -49,14 +49,14 @@ module.exports = defineConfig({
 
 Your own `providers` list replaces Medusa's default one, so keep the `feed` provider and any others you use.
 
-| Option      | Required | Description                                                                                                 |
-| ----------- | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `channels`  | Yes      | The notification channels this provider handles. Medusa allows one provider per channel.                    |
-| `apiKey`    | Yes      | Your API key, from **Actions → Settings** in the web application. Keep it in an environment variable.       |
-| `baseUrl`   | Yes      | The API base URL of the brand you have an account with, such as `https://<base-url>`.                       |
-| `sender`    | Yes      | The sender id to send from: one that is registered in your account.                                         |
-| `simulate`  | No       | `true` to go through every step except delivery: nothing is sent and no credits are used. Default: `false`. |
-| `templates` | No       | SMS texts by template name. See [Templates](#templates).                                                    |
+| Option      | Required | Description                                                                                                           |
+| ----------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `channels`  | Yes      | The notification channels this provider handles. Medusa allows one provider per channel.                              |
+| `apiKey`    | Yes      | Your API key, from **Actions → Settings** in the web application. Keep it in an environment variable.                 |
+| `baseUrl`   | Yes      | The API address of your Rayo SMS business, such as `https://api.rayosms.com`. See [Support](#support) for the others. |
+| `sender`    | Yes      | The sender id to send from: one that is registered in your account.                                                   |
+| `simulate`  | No       | `true` to go through every step except delivery: nothing is sent and no credits are used. Default: `false`.           |
+| `templates` | No       | SMS texts by template name. See [Templates](#templates).                                                              |
 
 The store does not start when a required option is missing or malformed.
 
@@ -130,26 +130,25 @@ After a timeout, a dropped connection or a server error, the SMS may have been s
 the error says so. Look the SMS up by its client request id before you send it again. This matters most if you use
 Medusa's `idempotency_key`: creating a notification again with the key of a failed one sends it again.
 
-## Development
+## Support
 
-`.tool-versions` pins the Node.js version for [asdf](https://asdf-vm.com/) and [mise](https://mise.jdx.dev/).
+- **Using or installing the plugin:** write to <support@rayosms.com> or use our
+  [contact form](https://app.rayosms.com/contact_us?locale=en).
+- **A bug or an idea:** open an [issue](https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/issues). Leave out API keys,
+  mobile numbers and message texts, because issues are public.
+- **Your account,** such as credits, sender ids or API keys: contact the Rayo SMS business you have the account with. It
+  is the one whose address you use as `baseUrl`:
 
-```bash
-npm ci
-npm run typecheck
-npm run lint
-npm run format:check
-npm test
-```
+| Business                               | `baseUrl`                 | Email                 | Contact form                                     |
+| -------------------------------------- | ------------------------- | --------------------- | ------------------------------------------------ |
+| [rayo.gr](https://www.rayo.gr)         | `https://sms-api.rayo.gr` | <support@rayo.gr>     | [Contact us](https://sms.rayo.gr/contact_us)     |
+| [rayosms.com](https://www.rayosms.com) | `https://api.rayosms.com` | <support@rayosms.com> | [Contact us](https://app.rayosms.com/contact_us) |
+| [rayosms.nl](https://www.rayosms.nl)   | `https://api.rayosms.nl`  | <support@rayosms.nl>  | [Contact us](https://app.rayosms.nl/contact_us)  |
 
-No test sends an SMS: they all use a local stand-in for the API. The integration tests run the built plugin in Medusa's
-Notification Module and need a PostgreSQL server, where they create a database of their own:
+## Contributing
 
-```bash
-docker run -d --rm --name rayo-sms-test-db -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55432:5432 postgres:17
-DB_PORT=55432 DB_USERNAME=postgres DB_PASSWORD=postgres npm run test:integration
-docker stop rayo-sms-test-db
-```
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up the project, run the checks and release. What changed in each
+version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 
