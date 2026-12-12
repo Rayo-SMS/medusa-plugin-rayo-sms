@@ -12,13 +12,13 @@
     "sms-gateway",
     "rayo-sms"
   ],
-  "homepage": "https://github.com/Rayo-SMS/medusa-plugin-rayo-sms#readme",
+  "homepage": "https://github.com/Rayo-SMS/rayo-sms-medusa-plugin#readme",
   "bugs": {
-    "url": "https://github.com/Rayo-SMS/medusa-plugin-rayo-sms/issues"
+    "url": "https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Rayo-SMS/medusa-plugin-rayo-sms.git"
+    "url": "git+https://github.com/Rayo-SMS/rayo-sms-medusa-plugin.git"
   },
   "license": "MIT",
   "author": "Rayo SMS",
