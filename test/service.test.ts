@@ -79,6 +79,37 @@ describe("validateOptions", () => {
   });
 });
 
+describe("validateOptions with templates", () => {
+  const validate = (templates: unknown) => () =>
+    RayoSmsNotificationService.validateOptions(options({ templates }));
+
+  it("accepts texts with and without placeholders", () => {
+    expect(
+      validate({
+        "order-placed": "Order {{ order.display_id }}: {{order.items.0.title}} {a} }",
+        plain: "Thanks!",
+      }),
+    ).not.toThrow();
+  });
+
+  it.each([null, "text", ["text"]])("rejects %j, which is not an object", (templates) => {
+    expect(validate(templates)).toThrow("the 'templates' option must be an object");
+  });
+
+  it.each(["", "  ", 1, null])("rejects the text %j", (text) => {
+    expect(validate({ "order-placed": text })).toThrow("'order-placed' must be a text");
+  });
+
+  it.each(["{{}}", "{{order id}}", "{{order.}}", "{{order", "order}}", "{{{order}}}"])(
+    "rejects the malformed placeholder in %j, before a customer sees it",
+    (text) => {
+      expect(validate({ "order-placed": text })).toThrow(
+        "'order-placed' has a malformed placeholder",
+      );
+    },
+  );
+});
+
 describe("send", () => {
   it("sends the notification's text and returns the API's request id", async () => {
     await expect(provider().send(notification())).resolves.toEqual({ id: "sms-request-1" });
@@ -141,6 +172,79 @@ describe("send", () => {
     expect(error.type).toBe(MedusaError.Types.INVALID_DATA);
     expect(error.message).toContain("no 'content.text'");
     expect(api.requests).toHaveLength(0);
+  });
+
+  describe("with a template", () => {
+    const templates = {
+      "order-shipped": "{{name}}, η παραγγελία {{ order.display_id }} στάλθηκε.",
+    };
+    const data = { name: "Μαρία", order: { display_id: 42 } };
+    const send = (overrides: Record<string, unknown>) =>
+      provider({ templates }).send(notification({ content: undefined, data, ...overrides }));
+
+    it("fills the placeholders from the notification's data", async () => {
+      await send({});
+
+      expect(api.requests[0]?.body.smsBody).toBe("Μαρία, η παραγγελία 42 στάλθηκε.");
+    });
+
+    it("prefers the notification's own text", async () => {
+      await send({ content: { text: TEXT } });
+
+      expect(api.requests[0]?.body.smsBody).toBe(TEXT);
+    });
+
+    it("does not treat a value as a template or a replacement pattern", async () => {
+      await send({ data: { ...data, name: "{{order.display_id}} $& $1" } });
+
+      expect(api.requests[0]?.body.smsBody).toBe(
+        "{{order.display_id}} $& $1, η παραγγελία 42 στάλθηκε.",
+      );
+    });
+
+    it.each([undefined, null, {}, { order: {} }, { order: { display_id: null } }])(
+      "refuses data %j, which lacks a value",
+      async (order) => {
+        const error = await failureOf(send({ data: order && { name: "Μαρία", ...order } }));
+
+        expect(error.type).toBe(MedusaError.Types.INVALID_DATA);
+        expect(error.message).toMatch(/no text or number for \{\{[\w.]+\}\}/);
+        expect(error.message).not.toContain("Μαρία");
+        expect(api.requests).toHaveLength(0);
+      },
+    );
+
+    it.each([{ a: 1 }, ["a"], true, NaN])("refuses the value %j", async (name) => {
+      const error = await failureOf(send({ data: { ...data, name } }));
+
+      expect(error.message).toContain("no text or number for {{name}}");
+      expect(api.requests).toHaveLength(0);
+    });
+
+    it("finds only the data's own values", async () => {
+      const inherited = provider({ templates: { "order-shipped": "{{constructor.name}}" } });
+
+      await failureOf(inherited.send(notification({ content: undefined, data: {} })));
+      expect(api.requests).toHaveLength(0);
+    });
+
+    it.each(["unknown", "constructor"])("refuses the unknown template '%s'", async (template) => {
+      const error = await failureOf(send({ template }));
+
+      expect(error.type).toBe(MedusaError.Types.INVALID_DATA);
+      expect(error.message).toContain(`the 'templates' option has no '${template}'`);
+      expect(api.requests).toHaveLength(0);
+    });
+
+    it("refuses a text that comes out empty", async () => {
+      const empty = provider({ templates: { "order-shipped": "{{name}}" } });
+      const error = await failureOf(
+        empty.send(notification({ content: undefined, data: { name: " " } })),
+      );
+
+      expect(error.message).toContain("came out empty");
+      expect(api.requests).toHaveLength(0);
+    });
   });
 
   it("reports an SMS the API rejected", async () => {
