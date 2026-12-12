@@ -11,6 +11,7 @@ import {
   RayoSmsError,
   type SendSmsResult,
 } from "@rayo-sms/sdk";
+import { MissingValueError, renderTemplate, templatesProblem, type Templates } from "./templates";
 
 /** The provider's options in `medusa-config.ts`. */
 export interface RayoSmsOptions {
@@ -22,6 +23,11 @@ export interface RayoSmsOptions {
   sender: string;
   /** `true` to go through every step except delivery: nothing is sent and no credits are used. */
   simulate?: boolean;
+  /**
+   * SMS texts by template name, for notifications that have no `content.text`. Placeholders such as
+   * `{{order.display_id}}` are filled from the notification's `data`.
+   */
+  templates?: Templates;
 }
 
 /** What Medusa passes to `send()`: the stored notification, whose `id` its type leaves out. */
@@ -34,6 +40,7 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
   private readonly client: RayoSmsClient;
   private readonly sender: string;
   private readonly simulate: boolean;
+  private readonly templates: ReadonlyMap<string, string>;
 
   /** Medusa calls this when it starts, so a wrong setting stops the store from starting. */
   static validateOptions(options: Record<string, unknown>): void {
@@ -47,6 +54,10 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
     if (options.simulate !== undefined && typeof options.simulate !== "boolean") {
       throw invalidData("the 'simulate' option must be true or false, not text.");
     }
+    if (options.templates !== undefined) {
+      const problem = templatesProblem(options.templates);
+      if (problem) throw invalidData(problem);
+    }
     try {
       createClient(options as unknown as RayoSmsOptions);
     } catch (error) {
@@ -59,22 +70,20 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
     this.client = createClient(options);
     this.sender = options.sender.trim();
     this.simulate = options.simulate ?? false;
+    this.templates = new Map(Object.entries(options.templates ?? {}));
     if (this.simulate) {
       logger.warn("Rayo SMS: 'simulate' is on, so no SMS will be delivered.");
     }
   }
 
   /**
-   * Sends the notification's `content.text` to its `to` number.
+   * Sends the notification's `content.text`, or the text of its template, to its `to` number.
    *
    * A failed send is never repeated here, because one that failed on the way back may still have
    * been delivered.
    */
   async send(notification: StoredNotification): Promise<ProviderSendNotificationResultsDTO> {
-    const smsBody = notification.content?.text;
-    if (!smsBody?.trim()) {
-      throw invalidData("the notification has no 'content.text' to send.");
-    }
+    const smsBody = this.textOf(notification);
 
     let result: SendSmsResult;
     try {
@@ -89,6 +98,29 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
       throw toMedusaError(error, notification.id);
     }
     return { id: result.smsServerRequestId ?? undefined };
+  }
+
+  private textOf({ content, template, data }: StoredNotification): string {
+    if (content?.text?.trim()) return content.text;
+
+    const templateText = this.templates.get(template);
+    if (templateText === undefined) {
+      throw invalidData(
+        `the notification has no 'content.text', and the 'templates' option has no '${template}'.`,
+      );
+    }
+    let text: string;
+    try {
+      text = renderTemplate(templateText, data);
+    } catch (error) {
+      if (!(error instanceof MissingValueError)) throw error;
+      throw invalidData(
+        `the notification's 'data' has no text or number for {{${error.placeholder}}}, which the ` +
+          `template '${template}' needs.`,
+      );
+    }
+    if (!text.trim()) throw invalidData(`the text of the template '${template}' came out empty.`);
+    return text;
   }
 }
 

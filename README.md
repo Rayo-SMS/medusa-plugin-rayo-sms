@@ -49,13 +49,14 @@ module.exports = defineConfig({
 
 Your own `providers` list replaces Medusa's default one, so keep the `feed` provider and any others you use.
 
-| Option     | Required | Description                                                                                                 |
-| ---------- | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `channels` | Yes      | The notification channels this provider handles. Medusa allows one provider per channel.                    |
-| `apiKey`   | Yes      | Your API key, from **Actions → Settings** in the web application. Keep it in an environment variable.       |
-| `baseUrl`  | Yes      | The API base URL of the brand you have an account with, such as `https://<base-url>`.                       |
-| `sender`   | Yes      | The sender id to send from: one that is registered in your account.                                         |
-| `simulate` | No       | `true` to go through every step except delivery: nothing is sent and no credits are used. Default: `false`. |
+| Option      | Required | Description                                                                                                 |
+| ----------- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `channels`  | Yes      | The notification channels this provider handles. Medusa allows one provider per channel.                    |
+| `apiKey`    | Yes      | Your API key, from **Actions → Settings** in the web application. Keep it in an environment variable.       |
+| `baseUrl`   | Yes      | The API base URL of the brand you have an account with, such as `https://<base-url>`.                       |
+| `sender`    | Yes      | The sender id to send from: one that is registered in your account.                                         |
+| `simulate`  | No       | `true` to go through every step except delivery: nothing is sent and no credits are used. Default: `false`. |
+| `templates` | No       | SMS texts by template name. See [Templates](#templates).                                                    |
 
 The store does not start when a required option is missing or malformed.
 
@@ -83,10 +84,42 @@ await notifications.createNotifications({
   a country code is read as one of your account's default country. Anything else, including a list of numbers, is
   refused, so a shopper cannot make your store text several numbers from one phone field.
 - **`from`** is optional and replaces the `sender` option for this SMS.
-- **`template`** is required by Medusa, but the plugin does not use it yet.
+- **`template`** names the text to send when there is no `content.text`. See [Templates](#templates).
 
 Medusa stores the API's request id as the notification's `external_id`. The notification's own `id` is sent to the API
 as the client request id, so you can find the SMS from either side.
+
+### Templates
+
+Instead of writing each text in your code, you can keep them in the `templates` option, under names you choose:
+
+```ts
+options: {
+  // ...
+  templates: {
+    "order-placed": "{{name}}, we have received your order {{order.display_id}}. Total: {{total}}",
+  },
+}
+```
+
+A notification with that `template` and no `content.text` gets the text, filled in from its `data`:
+
+```ts
+await notifications.createNotifications({
+  to: "+306900000001",
+  channel: "sms",
+  template: "order-placed",
+  data: { name: "Maria", order: { display_id: 42 }, total: "€49.90" },
+});
+```
+
+- **Placeholders** are `{{name}}`, or `{{order.display_id}}` for a value inside another. A malformed one stops the store
+  from starting.
+- **Every placeholder needs a text or a number.** If one is missing, the send fails and no SMS goes out.
+- **Amounts are written as plain numbers**, such as `49.9`. Format prices and dates in your code, as in the example.
+- **Medusa stores `data` and shows it to admin users**, so never put one-time codes or other secrets in it.
+- **Be careful with text that shoppers type**, such as their name. It goes out under your sender id, to a number they
+  typed as well, and a long value makes the SMS cost more. Limit its length, and leave out anything with a link.
 
 ### When a send fails
 
