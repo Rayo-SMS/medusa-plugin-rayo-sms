@@ -1,0 +1,120 @@
+# Rayo SMS plugin for Medusa
+
+The official [Medusa](https://medusajs.com) plugin for sending SMS notifications through the Rayo SMS Gateway API. It
+adds a provider to Medusa's Notification Module, built on [`@rayo-sms/sdk`](https://www.npmjs.com/package/@rayo-sms/sdk).
+
+> **In development.** The plugin is not on npm yet, and its options may change before the first release.
+
+## Requirements
+
+- Medusa 2.23.2 or later
+- Node.js 22.23.4 or later
+- A Rayo SMS account with an API key and a registered sender id
+
+## Setup
+
+Add the provider to the Notification Module in `medusa-config.ts`:
+
+```ts
+module.exports = defineConfig({
+  // ...
+  modules: [
+    {
+      resolve: "@medusajs/medusa/notification",
+      options: {
+        providers: [
+          // Medusa's default provider, for the notifications in the admin.
+          {
+            resolve: "@medusajs/medusa/notification-local",
+            id: "local",
+            options: { channels: ["feed"] },
+          },
+          {
+            resolve: "medusa-plugin-rayo-sms/providers/rayo-sms",
+            id: "rayo-sms",
+            options: {
+              channels: ["sms"],
+              apiKey: process.env.RAYO_SMS_API_KEY,
+              baseUrl: process.env.RAYO_SMS_BASE_URL,
+              sender: "MyShop",
+              simulate: process.env.NODE_ENV !== "production",
+            },
+          },
+        ],
+      },
+    },
+  ],
+});
+```
+
+Your own `providers` list replaces Medusa's default one, so keep the `feed` provider and any others you use.
+
+| Option     | Required | Description                                                                                                 |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `channels` | Yes      | The notification channels this provider handles. Medusa allows one provider per channel.                    |
+| `apiKey`   | Yes      | Your API key, from **Actions → Settings** in the web application. Keep it in an environment variable.       |
+| `baseUrl`  | Yes      | The API base URL of the brand you have an account with, such as `https://<base-url>`.                       |
+| `sender`   | Yes      | The sender id to send from: one that is registered in your account.                                         |
+| `simulate` | No       | `true` to go through every step except delivery: nothing is sent and no credits are used. Default: `false`. |
+
+The store does not start when a required option is missing or malformed.
+
+## Sending an SMS
+
+Create a notification on the `sms` channel, for example in a subscriber. The SMS is the notification's `content.text`:
+
+```ts
+import { Modules } from "@medusajs/framework/utils";
+
+const notifications = container.resolve(Modules.NOTIFICATION);
+
+await notifications.createNotifications({
+  to: "+306900000001",
+  channel: "sms",
+  template: "order-shipped",
+  content: { text: "Your order has shipped." },
+});
+```
+
+- **`to`** is one mobile number. Spaces, dashes, dots, slashes, parentheses and a leading `+` are fine. A number without
+  a country code is read as one of your account's default country. Anything else, including a list of numbers, is
+  refused, so a shopper cannot make your store text several numbers from one phone field.
+- **`from`** is optional and replaces the `sender` option for this SMS.
+- **`template`** is required by Medusa, but the plugin does not use it yet.
+
+Medusa stores the API's request id as the notification's `external_id`. The notification's own `id` is sent to the API
+as the client request id, so you can find the SMS from either side.
+
+### When a send fails
+
+`createNotifications` throws, and Medusa stores the notification with the status `failure`. The plugin never sends an SMS
+again by itself.
+
+After a timeout, a dropped connection or a server error, the SMS may have been sent even though no answer arrived, and
+the error says so. Look the SMS up by its client request id before you send it again. This matters most if you use
+Medusa's `idempotency_key`: creating a notification again with the key of a failed one sends it again.
+
+## Development
+
+`.tool-versions` pins the Node.js version for [asdf](https://asdf-vm.com/) and [mise](https://mise.jdx.dev/).
+
+```bash
+npm ci
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+```
+
+No test sends an SMS: they all use a local stand-in for the API. The integration tests run the built plugin in Medusa's
+Notification Module and need a PostgreSQL server, where they create a database of their own:
+
+```bash
+docker run -d --rm --name rayo-sms-test-db -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55432:5432 postgres:17
+DB_PORT=55432 DB_USERNAME=postgres DB_PASSWORD=postgres npm run test:integration
+docker stop rayo-sms-test-db
+```
+
+## Licence
+
+[MIT](LICENSE)
