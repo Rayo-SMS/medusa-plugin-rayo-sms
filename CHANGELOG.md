@@ -8,6 +8,10 @@ in git (e.g. `v1.0.0`).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
+The first release: send SMS from a Medusa store.
+
 ### Added
 
 - A provider for Medusa's Notification Module that sends SMS through the Rayo SMS Gateway API, set up with your API key,
@@ -22,4 +26,5 @@ in git (e.g. `v1.0.0`).
 - The plugin never repeats a failed send by itself. When an SMS may have been sent although no answer arrived, the error
   says so.
 
-[Unreleased]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/commits/main
+[Unreleased]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/releases/tag/v0.1.0
