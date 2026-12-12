@@ -1,0 +1,12 @@
+node_modules/
+.medusa/
+.yalc/
+yalc.lock
+.cache/
+coverage/
+*.tsbuildinfo
+*.tgz
+.env
+.env.*
+!.env.example
+.DS_Store
