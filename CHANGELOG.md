@@ -8,6 +8,14 @@ in git (e.g. `v1.0.0`).
 
 ## [Unreleased]
 
+### Added
+
+- Delivery tracking: the plugin can take Rayo SMS's delivery status callbacks at `/hooks/rayo-sms/delivery-status`,
+  check their signature, store the latest status of each SMS, and emit `rayo_sms.status_updated` when it changes. To use
+  it, add a callback for your store to your Rayo SMS account, add the plugin to `plugins` with its
+  `callbackSigningSecret`, set the provider's new `trackDelivery` and `callbackId` options, and run
+  `npx medusa db:migrate`. Stores that change nothing work as before.
+
 ## [0.1.0] - 2026-12-12
 
 The first release: send SMS from a Medusa store.

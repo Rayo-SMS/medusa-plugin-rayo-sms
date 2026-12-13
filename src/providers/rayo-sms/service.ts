@@ -23,6 +23,13 @@ export interface RayoSmsOptions {
   sender: string;
   /** `true` to go through every step except delivery: nothing is sent and no credits are used. */
   simulate?: boolean;
+  /** `true` to have Rayo SMS report the delivery status of every SMS to your store. */
+  trackDelivery?: boolean;
+  /**
+   * The id of the callback that points to your store. Without it, the reports go to your account's
+   * default callback, which may belong to another system. It has no effect without `trackDelivery`.
+   */
+  callbackId?: string;
   /**
    * SMS texts by template name, for notifications that have no `content.text`. Placeholders such as
    * `{{order.display_id}}` are filled from the notification's `data`.
@@ -40,6 +47,8 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
   private readonly client: RayoSmsClient;
   private readonly sender: string;
   private readonly simulate: boolean;
+  private readonly trackDelivery: boolean;
+  private readonly callbackId: string | undefined;
   private readonly templates: ReadonlyMap<string, string>;
 
   /** Medusa calls this when it starts, so a wrong setting stops the store from starting. */
@@ -51,8 +60,15 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
       }
     }
     // An environment variable is always text, and the text "false" would count as true.
-    if (options.simulate !== undefined && typeof options.simulate !== "boolean") {
-      throw invalidData("the 'simulate' option must be true or false, not text.");
+    for (const name of ["simulate", "trackDelivery"]) {
+      if (options[name] !== undefined && typeof options[name] !== "boolean") {
+        throw invalidData(`the '${name}' option must be true or false, not text.`);
+      }
+    }
+    // An empty id would count as none, and send the reports to the default callback.
+    const { callbackId } = options;
+    if (callbackId !== undefined && (typeof callbackId !== "string" || !callbackId.trim())) {
+      throw invalidData("the 'callbackId' option must be the id of one of your callbacks.");
     }
     if (options.templates !== undefined) {
       const problem = templatesProblem(options.templates);
@@ -70,6 +86,8 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
     this.client = createClient(options);
     this.sender = options.sender.trim();
     this.simulate = options.simulate ?? false;
+    this.trackDelivery = options.trackDelivery ?? false;
+    this.callbackId = this.trackDelivery ? options.callbackId?.trim() : undefined;
     this.templates = new Map(Object.entries(options.templates ?? {}));
     if (this.simulate) {
       logger.warn("Rayo SMS: 'simulate' is on, so no SMS will be delivered.");
@@ -93,6 +111,8 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
         smsBody,
         clientRequestId: notification.id,
         simulateSendFlag: this.simulate,
+        callbackWhenProcessedFlag: this.trackDelivery,
+        callbackId: this.callbackId,
       });
     } catch (error) {
       throw toMedusaError(error, notification.id);
