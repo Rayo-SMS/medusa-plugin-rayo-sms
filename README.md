@@ -138,6 +138,11 @@ After a timeout, a dropped connection or a server error, the SMS may have been s
 the error says so. Look the SMS up by its client request id before you send it again. This matters most if you use
 Medusa's `idempotency_key`: creating a notification again with the key of a failed one sends it again.
 
+### The same text to the same number
+
+Rayo SMS does not send the same text to the same number twice within 6 hours. Medusa still shows `success`, but no
+second SMS goes out and no delivery status arrives for it. Use a different text when you test.
+
 ## Delivery status
 
 In Medusa, a notification with the status `success` was accepted by Rayo SMS, which does not mean that it was delivered.
@@ -163,7 +168,8 @@ To know whether it was, let Rayo SMS call your store each time the status of an 
 
 4. In the provider's options, set `trackDelivery: true` and `callbackId` to the id that you copied.
 5. Create the plugin's table with `npx medusa db:migrate`, and restart the store.
-6. Open the callback again and click **Test**. It succeeds when your store accepts the signed test callback.
+6. Open the callback again and click **Test**. It succeeds when your store accepts the signed test callback,
+   even if the callback is disabled, so check that **Enabled** is **Yes**.
 
 > **Always set `callbackId`.** Without it, Rayo SMS reports to your account's default callback. If that belongs to
 > another system, the reports go there and your store gets none.
