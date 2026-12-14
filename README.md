@@ -174,7 +174,7 @@ still sent. Don't delete it while `callbackId` has its id, because then no SMS i
 
 The plugin refuses a callback that does not have a valid signature or that was sent more than five minutes ago, so keep
 your server's clock right. If a proxy in front of your store changes the path of the address, the signature does not
-match.
+match. The store's log has a warning about refused callbacks, at most one a minute.
 
 ### Changing the signing secret
 

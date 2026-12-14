@@ -2,7 +2,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { parseDeliveryStatusCallback, RayoSmsInvalidArgumentError } from "@rayo-sms/sdk";
 import { RAYO_SMS_MODULE } from "../../../../modules/rayo-sms";
-import type { RayoSmsModuleService } from "../../../../modules/rayo-sms/service";
+import { SIGNATURE_HEADER, type RayoSmsModuleService } from "../../../../modules/rayo-sms/service";
 
 /** The event a store can subscribe to, emitted each time an SMS's status changes. */
 const STATUS_UPDATED = "rayo_sms.status_updated";
@@ -17,6 +17,7 @@ const NO_ERROR = "no error";
 export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const rayoSms = req.scope.resolve<RayoSmsModuleService>(RAYO_SMS_MODULE);
   if (!(await rayoSms.takesCallbacks())) {
+    warnOfRefusal(req, "the plugin has no 'callbackSigningSecret'.");
     res.sendStatus(404);
     return;
   }
@@ -28,6 +29,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     rawBody,
   });
   if (!genuine) {
+    warnOfRefusal(
+      req,
+      "its signature does not match, or it is more than five minutes old. Check the " +
+        "'callbackSigningSecret', the server's clock, and that no proxy changes the path.",
+    );
     res.sendStatus(401);
     return;
   }
@@ -61,6 +67,21 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     () => eventBus.emit({ name: STATUS_UPDATED, data: update }),
   );
   res.sendStatus(200);
+}
+
+/** Anyone can call this address, so the log gets at most one warning a minute. */
+const WARNING_INTERVAL_MS = 60_000;
+let lastWarningAt = -Infinity;
+
+/** Tells the merchant why no status arrives, when the request looks like a callback. */
+function warnOfRefusal(req: MedusaRequest, reason: string): void {
+  const now = Date.now();
+  if (now - lastWarningAt < WARNING_INTERVAL_MS) return;
+  if (!Object.keys(req.headers).some((name) => SIGNATURE_HEADER.test(name))) return;
+  lastWarningAt = now;
+  req.scope
+    .resolve(ContainerRegistrationKeys.LOGGER)
+    .warn(`Rayo SMS: refused a delivery status callback, because ${reason}`);
 }
 
 function errorDescriptionOf(description: string | undefined): string | null {

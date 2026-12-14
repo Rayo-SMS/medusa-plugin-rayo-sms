@@ -163,14 +163,20 @@ medusaIntegrationTestRunner({
       });
 
       it("refuses a callback that is not signed, signed with another secret, or old", async () => {
+        const warn = vi.spyOn(getContainer().resolve(ContainerRegistrationKeys.LOGGER), "warn");
         const unsigned = await store.post(PATH, callback("delivered"), {
           validateStatus: () => true,
         });
         expect(unsigned.status).toBe(401);
+        expect(warn).not.toHaveBeenCalled();
         expect(await post(callback("delivered"), "another-secret")).toBe(401);
         const anHourAgo = new Date(Date.now() - 3_600_000);
         expect(await post(callback("delivered"), SIGNING_SECRET, anHourAgo)).toBe(401);
         expect(await deliveries()).toEqual([]);
+        expect(warn).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining("refused a delivery status callback"),
+        );
+        warn.mockRestore();
       });
 
       it("accepts but does not store an SMS that another system sent", async () => {

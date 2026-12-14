@@ -28,7 +28,7 @@ export interface CallbackRequest {
 }
 
 /** Every Rayo SMS business has a header of its own, such as `X-app-rayosms-com-Signature`. */
-const SIGNATURE_HEADER = /^x-[a-z0-9-]+-signature$/;
+export const SIGNATURE_HEADER = /^x-[a-z0-9-]+-signature$/;
 
 const FINAL = FINAL_DELIVERY_STATUSES.map(() => "?").join(", ");
 
