@@ -135,6 +135,20 @@ medusaIntegrationTestRunner({
         );
       });
 
+      it("tells the store when the callback comes again after the event bus failed", async () => {
+        const emit = vi
+          .spyOn(getContainer().resolve(Modules.EVENT_BUS), "emit")
+          .mockRejectedValueOnce(new Error("The event bus is down."));
+        expect(await post(callback("not_delivered"))).toBe(500);
+        expect(emit).toHaveBeenCalledOnce();
+        expect(await deliveries()).toEqual([]);
+
+        expect(await post(callback("not_delivered"))).toBe(200);
+        expect(await deliveries()).toEqual([expect.objectContaining({ status: "not_delivered" })]);
+        await vi.waitFor(() => expect(onStatusUpdated).toHaveBeenCalledTimes(1));
+        emit.mockRestore();
+      });
+
       it("ignores a callback that comes again, or too late", async () => {
         const delivered = callback("delivered", {
           lastStatusUpdatedTimestampUtc: "2026-12-12T10:00:05Z",

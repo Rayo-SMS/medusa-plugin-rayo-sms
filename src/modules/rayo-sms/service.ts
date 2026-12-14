@@ -2,6 +2,7 @@ import type { Context } from "@medusajs/framework/types";
 import {
   generateEntityId,
   InjectManager,
+  InjectTransactionManager,
   MedusaContext,
   MedusaService,
 } from "@medusajs/framework/utils";
@@ -66,17 +67,29 @@ export class RayoSmsModuleService extends MedusaService({ RayoSmsDelivery }) {
   }
 
   /**
-   * Stores an SMS's status, and returns whether it changed.
-   *
-   * Callbacks can arrive twice, at the same time or in the wrong order, so this is one statement
-   * that only moves forward: a late "sent" must not hide a "delivered".
+   * Stores an SMS's status and, if it changed, calls `announce` before the change is committed.
+   * When `announce` fails, the change is undone, so the API's next try announces it again.
    */
   @InjectManager()
   async recordStatus(
     update: DeliveryUpdate,
+    announce: () => Promise<void>,
     @MedusaContext() context: Context<EntityManager> = {},
-  ): Promise<boolean> {
-    const rows = await (context.transactionManager ?? context.manager)!.execute<{ id: string }[]>(
+  ): Promise<void> {
+    await this.recordStatus_(update, announce, context);
+  }
+
+  /**
+   * Callbacks can arrive twice, at the same time or in the wrong order, so this is one statement
+   * that only moves forward: a late "sent" must not hide a "delivered".
+   */
+  @InjectTransactionManager()
+  protected async recordStatus_(
+    update: DeliveryUpdate,
+    announce: () => Promise<void>,
+    @MedusaContext() context: Context<EntityManager> = {},
+  ): Promise<void> {
+    const rows = await context.transactionManager!.execute<{ id: string }[]>(
       `INSERT INTO rayo_sms_delivery AS delivery
          (id, message_id, request_id, notification_id, status, error_description, status_updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -100,6 +113,6 @@ export class RayoSmsModuleService extends MedusaService({ RayoSmsDelivery }) {
         ...FINAL_DELIVERY_STATUSES,
       ],
     );
-    return rows.length > 0;
+    if (rows.length > 0) await announce();
   }
 }

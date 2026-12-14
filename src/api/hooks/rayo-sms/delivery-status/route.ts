@@ -55,13 +55,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     status: callback.status,
     error_description: errorDescriptionOf(callback.errorDescription),
   };
-  const changed = await rayoSms.recordStatus({
-    ...update,
-    status_updated_at: new Date(callback.lastStatusUpdatedTimestampUtc),
-  });
-  if (changed) {
-    await req.scope.resolve(Modules.EVENT_BUS).emit({ name: STATUS_UPDATED, data: update });
-  }
+  const eventBus = req.scope.resolve(Modules.EVENT_BUS);
+  await rayoSms.recordStatus(
+    { ...update, status_updated_at: new Date(callback.lastStatusUpdatedTimestampUtc) },
+    () => eventBus.emit({ name: STATUS_UPDATED, data: update }),
+  );
   res.sendStatus(200);
 }
 

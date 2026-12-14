@@ -187,7 +187,8 @@ A callback has one signing secret at a time, so change it by moving to a second 
 
 ### Reacting to a status
 
-The plugin emits `rayo_sms.status_updated` when the status of an SMS changes. For example, in
+The plugin emits `rayo_sms.status_updated` when the status of an SMS changes. Use the status in the event: the stored one
+can be a moment behind. For example, in
 `src/subscribers/sms-status.ts`:
 
 ```ts
