@@ -8,6 +8,10 @@ in git (e.g. `v1.0.0`).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+Delivery tracking: know whether each SMS reached the phone.
+
 ### Added
 
 - Delivery tracking: the plugin can take Rayo SMS's delivery status callbacks at `/hooks/rayo-sms/delivery-status`,
@@ -34,5 +38,6 @@ The first release: send SMS from a Medusa store.
 - The plugin never repeats a failed send by itself. When an SMS may have been sent although no answer arrived, the error
   says so.
 
-[Unreleased]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/releases/tag/v0.1.0
