@@ -65,9 +65,11 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
         throw invalidData(`the '${name}' option must be true or false, not text.`);
       }
     }
-    // An empty id would count as none, and send the reports to the default callback.
+    // An empty id would count as none, and send the reports to the default callback. So would an
+    // environment variable that is not set, whose option is there without a value.
     const { callbackId } = options;
-    if (callbackId !== undefined && (typeof callbackId !== "string" || !callbackId.trim())) {
+    const isGiven = callbackId !== undefined || (options.trackDelivery && "callbackId" in options);
+    if (isGiven && (typeof callbackId !== "string" || !callbackId.trim())) {
       throw invalidData("the 'callbackId' option must be the id of one of your callbacks.");
     }
     if (options.templates !== undefined) {

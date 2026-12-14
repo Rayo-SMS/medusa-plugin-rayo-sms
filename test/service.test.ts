@@ -91,6 +91,14 @@ describe("validateOptions with callbackId", () => {
       );
     },
   );
+
+  it("rejects an environment variable that is not set, but only when delivery is tracked", () => {
+    const validate = (overrides: Record<string, unknown>) => () =>
+      RayoSmsNotificationService.validateOptions(options(overrides));
+    expect(validate({ trackDelivery: true, callbackId: undefined })).toThrow("'callbackId' option");
+    expect(validate({ trackDelivery: false, callbackId: undefined })).not.toThrow();
+    expect(validate({ trackDelivery: true })).not.toThrow();
+  });
 });
 
 describe("validateOptions with templates", () => {
