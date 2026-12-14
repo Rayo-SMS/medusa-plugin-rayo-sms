@@ -7,6 +7,9 @@ import type { RayoSmsModuleService } from "../../../../modules/rayo-sms/service"
 /** The event a store can subscribe to, emitted each time an SMS's status changes. */
 const STATUS_UPDATED = "rayo_sms.status_updated";
 
+/** What the API sends as the error description of an SMS that has no error. */
+const NO_ERROR = "no error";
+
 /**
  * Takes a delivery status callback from Rayo SMS. Anyone can call this address, so nothing in the
  * request is used before its signature has been checked.
@@ -50,7 +53,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     request_id: callback.smsServerRequestId || null,
     notification_id: notificationId,
     status: callback.status,
-    error_description: callback.errorDescription || null,
+    error_description: errorDescriptionOf(callback.errorDescription),
   };
   const changed = await rayoSms.recordStatus({
     ...update,
@@ -60,6 +63,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     await req.scope.resolve(Modules.EVENT_BUS).emit({ name: STATUS_UPDATED, data: update });
   }
   res.sendStatus(200);
+}
+
+function errorDescriptionOf(description: string | undefined): string | null {
+  return description && description !== NO_ERROR ? description : null;
 }
 
 async function notificationExists(req: MedusaRequest, id: string): Promise<boolean> {

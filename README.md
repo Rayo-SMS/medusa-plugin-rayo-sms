@@ -191,13 +191,16 @@ The plugin emits `rayo_sms.status_updated` when the status of an SMS changes. Fo
 
 ```ts
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework";
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 
 export default async function smsStatusUpdated({
   event: { data },
   container,
 }: SubscriberArgs<{ notification_id: string; status: string; error_description: string | null }>) {
   if (data.status === "not_delivered" || data.status === "failure") {
-    container.resolve("logger").warn(`The SMS of ${data.notification_id} was not delivered.`);
+    container
+      .resolve(ContainerRegistrationKeys.LOGGER)
+      .warn(`The SMS of ${data.notification_id} was not delivered.`);
   }
 }
 

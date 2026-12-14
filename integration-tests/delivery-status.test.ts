@@ -122,6 +122,19 @@ medusaIntegrationTestRunner({
         expect(onStatusUpdated).toHaveBeenLastCalledWith(stored);
       });
 
+      it("stores no error description when the API says that there is no error", async () => {
+        expect(await post(callback("delivered", { errorDescription: "no error" }))).toBe(200);
+
+        expect(await deliveries()).toEqual([
+          expect.objectContaining({ status: "delivered", error_description: null }),
+        ]);
+        await vi.waitFor(() =>
+          expect(onStatusUpdated).toHaveBeenCalledWith(
+            expect.objectContaining({ status: "delivered", error_description: null }),
+          ),
+        );
+      });
+
       it("ignores a callback that comes again, or too late", async () => {
         const delivered = callback("delivered", {
           lastStatusUpdatedTimestampUtc: "2026-12-12T10:00:05Z",
