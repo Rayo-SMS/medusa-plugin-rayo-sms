@@ -156,6 +156,10 @@ medusaIntegrationTestRunner({
         expect(await Promise.all([post(delivered), post(delivered)])).toEqual([200, 200]);
         expect(await post(callback("sent"))).toBe(200);
         expect(await post(callback("not_delivered"))).toBe(200);
+        // Only a final status may replace "delivered", whatever the time says.
+        for (const time of ["2026-12-12T10:00:05Z", "2026-12-12T10:00:06Z"]) {
+          expect(await post(callback("sent", { lastStatusUpdatedTimestampUtc: time }))).toBe(200);
+        }
 
         expect(await deliveries()).toEqual([expect.objectContaining({ status: "delivered" })]);
         await vi.waitFor(() => expect(onStatusUpdated).toHaveBeenCalled());
