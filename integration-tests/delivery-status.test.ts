@@ -188,6 +188,13 @@ medusaIntegrationTestRunner({
 
       it("refuses a signed body that is not a delivery status", async () => {
         expect(await post({ hello: "world" })).toBe(400);
+        for (const lastStatusUpdatedTimestampUtc of ["", "yesterday"]) {
+          expect(await post(callback("delivered", { lastStatusUpdatedTimestampUtc }))).toBe(400);
+        }
+        expect(await post({ ...callback("sent"), lastStatusUpdatedTimestampUtc: undefined })).toBe(
+          400,
+        );
+        expect(await deliveries()).toEqual([]);
       });
     });
   },

@@ -47,6 +47,13 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     return;
   }
 
+  // The SDK checks only the SMS's id and its status.
+  const statusUpdatedAt = new Date(callback.lastStatusUpdatedTimestampUtc);
+  if (Number.isNaN(statusUpdatedAt.getTime())) {
+    res.sendStatus(400);
+    return;
+  }
+
   // The account may send SMS from other systems too, and they all report to this address.
   const notificationId = callback.clientRequestId;
   if (!notificationId || !(await notificationExists(req, notificationId))) {
@@ -62,9 +69,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     error_description: errorDescriptionOf(callback.errorDescription),
   };
   const eventBus = req.scope.resolve(Modules.EVENT_BUS);
-  await rayoSms.recordStatus(
-    { ...update, status_updated_at: new Date(callback.lastStatusUpdatedTimestampUtc) },
-    () => eventBus.emit({ name: STATUS_UPDATED, data: update }),
+  await rayoSms.recordStatus({ ...update, status_updated_at: statusUpdatedAt }, () =>
+    eventBus.emit({ name: STATUS_UPDATED, data: update }),
   );
   res.sendStatus(200);
 }
