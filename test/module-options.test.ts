@@ -7,6 +7,10 @@ describe("signingSecretsOf", () => {
     expect(signingSecretsOf({ callbackSigningSecret: ["old", "new"] })).toEqual(["old", "new"]);
   });
 
+  it("leaves out a space or a line break that was copied with the secret", () => {
+    expect(signingSecretsOf({ callbackSigningSecret: ["old\n", " new"] })).toEqual(["old", "new"]);
+  });
+
   it("gives none when the option is not set", () => {
     expect(signingSecretsOf(undefined)).toEqual([]);
     expect(signingSecretsOf({})).toEqual([]);

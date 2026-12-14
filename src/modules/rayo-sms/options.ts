@@ -23,5 +23,5 @@ export function signingSecretsOf(options: RayoSmsPluginOptions | undefined): str
       "Rayo SMS: the 'callbackSigningSecret' option must be a text that is not empty, or a list of them.",
     );
   }
-  return secrets as string[];
+  return (secrets as string[]).map((secret) => secret.trim());
 }
