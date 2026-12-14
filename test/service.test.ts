@@ -72,10 +72,32 @@ describe("validateOptions", () => {
     ).toThrow("must be an https URL");
   });
 
-  it("rejects 'simulate' given as text, because the text 'false' would count as true", () => {
-    expect(() =>
-      RayoSmsNotificationService.validateOptions(options({ simulate: "false" })),
-    ).toThrow("'simulate' option must be true or false");
+  it.each(["simulate", "trackDelivery"])(
+    "rejects '%s' given as text, because the text 'false' would count as true",
+    (name) => {
+      expect(() =>
+        RayoSmsNotificationService.validateOptions(options({ [name]: "false" })),
+      ).toThrow(`'${name}' option must be true or false`);
+    },
+  );
+});
+
+describe("validateOptions with callbackId", () => {
+  it.each(["", "  ", 1, null])(
+    "rejects %j, which would mean the default callback",
+    (callbackId) => {
+      expect(() => RayoSmsNotificationService.validateOptions(options({ callbackId }))).toThrow(
+        "the 'callbackId' option must be the id of one of your callbacks",
+      );
+    },
+  );
+
+  it("rejects an environment variable that is not set, but only when delivery is tracked", () => {
+    const validate = (overrides: Record<string, unknown>) => () =>
+      RayoSmsNotificationService.validateOptions(options(overrides));
+    expect(validate({ trackDelivery: true, callbackId: undefined })).toThrow("'callbackId' option");
+    expect(validate({ trackDelivery: false, callbackId: undefined })).not.toThrow();
+    expect(validate({ trackDelivery: true })).not.toThrow();
   });
 });
 
@@ -123,12 +145,28 @@ describe("send", () => {
       smsBody: TEXT,
       clientRequestId: "noti_1",
       simulateSendFlag: false,
+      callbackWhenProcessedFlag: false,
     });
   });
 
   it("prefers the notification's own sender", async () => {
     await provider().send(notification({ from: "Sales" }));
     expect(api.requests[0]?.body.fromLabel).toBe("Sales");
+  });
+
+  it("asks for delivery status callbacks when told to", async () => {
+    await provider({ trackDelivery: true }).send(notification());
+    expect(api.requests[0]?.body.callbackWhenProcessedFlag).toBe(true);
+    expect(api.requests[0]?.body).not.toHaveProperty("callbackId");
+  });
+
+  it("chooses the store's callback, but only when it asks for callbacks", async () => {
+    const callbackId = "019b17c4-7c52-7d3a-9f5e-2b6a1c8d4e70";
+    await provider({ trackDelivery: true, callbackId: ` ${callbackId} ` }).send(notification());
+    expect(api.requests[0]?.body).toMatchObject({ callbackWhenProcessedFlag: true, callbackId });
+
+    await provider({ callbackId }).send(notification());
+    expect(api.requests[1]?.body).not.toHaveProperty("callbackId");
   });
 
   it("simulates when told to, and says so at startup", async () => {

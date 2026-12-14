@@ -18,9 +18,11 @@ npm ci
 ├── .github/workflows/
 │   ├── ci.yml                  # Every check, on Node.js 22 and 24, for each pull request and each push to main
 │   └── release.yml             # Publishes to npm when a GitHub Release is published
-├── integration-tests/          # Run the built plugin in Medusa's Notification Module
+├── integration-tests/          # Run the built plugin in Medusa's Notification Module, and in a small store
 ├── src/
 │   ├── admin/                  # Empty: Medusa's build needs the folder
+│   ├── api/hooks/rayo-sms/     # Takes the delivery status callbacks
+│   ├── modules/rayo-sms/       # Checks the callbacks' signature and stores the statuses
 │   └── providers/rayo-sms/
 │       ├── index.ts            # Registers the provider with Medusa
 │       ├── service.ts          # Options, sending and error handling
@@ -45,6 +47,9 @@ docker run -d --rm --name rayo-sms-test-db -e POSTGRES_PASSWORD=postgres -p 127.
 DB_PORT=55432 DB_USERNAME=postgres DB_PASSWORD=postgres npm run test:integration
 docker stop rayo-sms-test-db
 ```
+
+When you change a model in `src/modules`, generate its migration with the same database and variables:
+`npx medusa plugin:db:generate`.
 
 ## Trying the plugin in a store
 

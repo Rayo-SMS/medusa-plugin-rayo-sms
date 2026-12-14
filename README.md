@@ -1,7 +1,8 @@
 # Rayo SMS plugin for Medusa
 
 The official [Medusa](https://medusajs.com) plugin for sending SMS notifications through the Rayo SMS Gateway API. It
-adds a provider to Medusa's Notification Module, built on [`@rayo-sms/sdk`](https://www.npmjs.com/package/@rayo-sms/sdk).
+adds a provider to Medusa's Notification Module, and can follow each SMS until it is delivered. It is built on
+[`@rayo-sms/sdk`](https://www.npmjs.com/package/@rayo-sms/sdk).
 
 ## Requirements
 
@@ -54,14 +55,16 @@ module.exports = defineConfig({
 
 Your own `providers` list replaces Medusa's default one, so keep the `feed` provider and any others you use.
 
-| Option      | Required | Description                                                                                                           |
-| ----------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `channels`  | Yes      | The notification channels this provider handles. Medusa allows one provider per channel.                              |
-| `apiKey`    | Yes      | Your API key, from **Actions → Settings** in the web application. Keep it in an environment variable.                 |
-| `baseUrl`   | Yes      | The API address of your Rayo SMS business, such as `https://api.rayosms.com`. See [Support](#support) for the others. |
-| `sender`    | Yes      | The sender id to send from: one that is registered in your account.                                                   |
-| `simulate`  | No       | `true` to go through every step except delivery: nothing is sent and no credits are used. Default: `false`.           |
-| `templates` | No       | SMS texts by template name. See [Templates](#templates).                                                              |
+| Option          | Required | Description                                                                                                                        |
+| --------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `channels`      | Yes      | The notification channels this provider handles. Medusa allows one provider per channel.                                           |
+| `apiKey`        | Yes      | Your API key, from **Advanced → Settings** in the web application. Keep it in an environment variable.                             |
+| `baseUrl`       | Yes      | The API address of your Rayo SMS business, such as `https://api.rayosms.com`. See [Support](#support) for the others.              |
+| `sender`        | Yes      | The sender id to send from: one that is registered in your account.                                                                |
+| `simulate`      | No       | `true` to go through every step except delivery: nothing is sent and no credits are used. Default: `false`.                        |
+| `trackDelivery` | No       | `true` to have the delivery status of every SMS reported to your store. Default: `false`. See [Delivery status](#delivery-status). |
+| `callbackId`    | No       | The id of the callback that points to your store, used with `trackDelivery`. Default: your account's default callback.             |
+| `templates`     | No       | SMS texts by template name. See [Templates](#templates).                                                                           |
 
 The store does not start when a required option is missing or malformed.
 
@@ -134,6 +137,103 @@ again by itself.
 After a timeout, a dropped connection or a server error, the SMS may have been sent even though no answer arrived, and
 the error says so. Look the SMS up by its client request id before you send it again. This matters most if you use
 Medusa's `idempotency_key`: creating a notification again with the key of a failed one sends it again.
+
+## Delivery status
+
+In Medusa, a notification with the status `success` was accepted by Rayo SMS, which does not mean that it was delivered.
+To know whether it was, let Rayo SMS call your store each time the status of an SMS changes.
+
+1. In the web application, go to **Advanced → Settings → Callbacks** and click **Add a callback**. Set **Enabled** to
+   **Yes** and the URL to `https://<your-medusa-server>/hooks/rayo-sms/delivery-status`, and click **Save**. The address
+   must be reachable from the internet.
+2. Open the callback that you added, and copy its id and its signing secret.
+3. In `medusa-config.ts`, add the plugin to `plugins`, next to the provider that you have already set up in `modules`:
+
+   ```ts
+   module.exports = defineConfig({
+     // ...
+     plugins: [
+       {
+         resolve: "@rayo-sms/medusa-plugin",
+         options: { callbackSigningSecret: process.env.RAYO_SMS_CALLBACK_SIGNING_SECRET },
+       },
+     ],
+   });
+   ```
+
+4. In the provider's options, set `trackDelivery: true` and `callbackId` to the id that you copied.
+5. Create the plugin's table with `npx medusa db:migrate`, and restart the store.
+6. Open the callback again and click **Test**. It succeeds when your store accepts the signed test callback.
+
+> **Always set `callbackId`.** Without it, Rayo SMS reports to your account's default callback. If that belongs to
+> another system, the reports go there and your store gets none.
+
+An id that is not one of your callbacks makes every send fail. To stop the reports, disable the callback: the SMS are
+still sent. Don't delete it while `callbackId` has its id, because then no SMS is sent until you change or remove
+`callbackId`.
+
+The plugin refuses a callback that does not have a valid signature or that was sent more than five minutes ago, so keep
+your server's clock right. If a proxy in front of your store changes the path of the address, the signature does not
+match. The store's log has a warning about refused callbacks, at most one a minute.
+
+### Changing the signing secret
+
+A callback has one signing secret at a time, so change it by moving to a second callback. This way no report is lost:
+
+1. Add another callback with the same URL, and copy its id and its signing secret.
+2. Give the plugin both secrets, `callbackSigningSecret: [oldSecret, newSecret]`, set `callbackId` to the new id, and
+   restart the store.
+3. When the SMS that you sent before the change have their final status, delete the old callback and remove its secret.
+
+### Reacting to a status
+
+The plugin emits `rayo_sms.status_updated` when the status of an SMS changes. Use the status in the event: the stored one
+can be a moment behind. For example, in
+`src/subscribers/sms-status.ts`:
+
+```ts
+import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework";
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+
+export default async function smsStatusUpdated({
+  event: { data },
+  container,
+}: SubscriberArgs<{ notification_id: string; status: string; error_description: string | null }>) {
+  if (data.status === "not_delivered" || data.status === "failure") {
+    container
+      .resolve(ContainerRegistrationKeys.LOGGER)
+      .warn(`The SMS of ${data.notification_id} was not delivered.`);
+  }
+}
+
+export const config: SubscriberConfig = { event: "rayo_sms.status_updated" };
+```
+
+| Status             | Meaning                                              |
+| ------------------ | ---------------------------------------------------- |
+| `sent`             | Sent out, waiting for the delivery report.           |
+| `delivered`        | Delivered to the phone.                              |
+| `not_delivered`    | Sent out, but not delivered.                         |
+| `unknown_delivery` | Sent out, but whether it was delivered is not known. |
+| `failure`          | Every attempt to send it failed.                     |
+
+### Looking a status up
+
+The plugin keeps the latest status of each SMS, without its text or mobile number:
+
+```ts
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+
+const query = container.resolve(ContainerRegistrationKeys.QUERY);
+
+const { data } = await query.graph({
+  entity: "rayo_sms_delivery",
+  fields: ["status", "error_description", "status_updated_at"],
+  filters: { notification_id: notification.id },
+});
+```
+
+There is nothing to find until the first callback arrives.
 
 ## Support
 
