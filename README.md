@@ -168,8 +168,9 @@ To know whether it was, let Rayo SMS call your store each time the status of an 
 > **Always set `callbackId`.** Without it, Rayo SMS reports to your account's default callback. If that belongs to
 > another system, the reports go there and your store gets none.
 
-An id that is not one of your callbacks makes every send fail. If you disable or delete the callback, the SMS are still
-sent, but your store gets no reports.
+An id that is not one of your callbacks makes every send fail. To stop the reports, disable the callback: the SMS are
+still sent. Don't delete it while `callbackId` has its id, because then no SMS is sent until you change or remove
+`callbackId`.
 
 The plugin refuses a callback that does not have a valid signature or that was sent more than five minutes ago, so keep
 your server's clock right. If a proxy in front of your store changes the path of the address, the signature does not
